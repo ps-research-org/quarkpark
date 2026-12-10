@@ -16,6 +16,8 @@ Downloads do not need to be manual. CERN's `cernopendata-client` can list record
 
 The browser should not fetch CERN files directly. Cross origin rules, large payloads, and source availability make that brittle. Fetch and transform data in a Python script or backend job, then serve compact processed JSON from the same FastAPI app as the frontend. Vite proxies `/api` locally, while the Railway container serves the built React app and API on one origin. This avoids production CORS configuration.
 
+Run the initial conversion with `PYTHONPATH=src python -m quarkpark.pipeline`. It reads the dimuon CSV and `.ig` sample and writes a histogram, a joined event index, and one gzip-compressed JSON document per display event to `data/sources/cern/processed/dimuon-2010/`. The `.ig` format is a ZIP archive whose event documents use Python-like tuple syntax and may contain `nan`, so the converter parses those literals and emits standard JSON arrays and null values. ZIP and TAR event archives are supported. Standalone gzip, bzip2, xz, and zstd streams are detected by their file signatures. Zstandard input needs the optional `zstandard` Python package.
+
 Before treating the education CSV and `.ig` collection as a unified dataset, check their event identifiers and provenance. If they do not map one-to-one, keep the histogram and event display as separate sample views.
 
 ## Adding providers

@@ -22,6 +22,8 @@ cd web && npm install && npm run dev
 
 In another terminal, run the API with `uvicorn quarkpark.api:app --app-dir src --reload`. The Vite development server proxies `/api` requests to the API, so browser requests stay same-origin from the client's perspective.
 
+Prepare the local CERN sample with `PYTHONPATH=src python -m quarkpark.pipeline`. The command writes a joined event index, compressed event JSON, and a dimuon mass histogram under `data/sources/cern/processed/dimuon-2010/`.
+
 To build the deployable image, run `docker build -t quarkpark .`. Railway can deploy the repository using the included Dockerfile. The container serves the built web client and API from one origin, avoiding production CORS configuration.
 
 ## Data
