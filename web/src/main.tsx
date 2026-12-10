@@ -96,7 +96,6 @@ function App() {
 
   React.useEffect(() => {
     if (!current) return
-    setEventData(null)
     fetch(`/api/events/${current.id}`).then((response) => {
       if (!response.ok) throw new Error('Could not load this event.')
       return response.json()
