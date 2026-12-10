@@ -20,6 +20,8 @@ Run the initial conversion with `PYTHONPATH=src python -m quarkpark.pipeline`. I
 
 An exploratory anomaly ranking is available with `pip install -r requirements-analysis.txt` followed by `PYTHONPATH=src python -m quarkpark.anomaly`. It uses Isolation Forest over dimuon mass, both muon transverse momenta and pseudorapidities, and wrapped azimuthal separation. The output ranks statistical outliers within this education sample for inspection. It does not classify detector malfunctions or establish new physics.
 
+`data/sources/catalog.json` drives `quarkpark data list` and `quarkpark data fetch <dataset-id>`. Fetch filters are explicit in the catalog so the command downloads a deliberate file selection instead of every file in a record. `quarkpark analyze <dataset-id>` runs the analysis module registered for that dataset. Omitting the ID prompts for a dataset in an interactive terminal. Other dataset records remain selectable for fetching as configured, while analysis and event-display support are enabled only when a compatible processor exists.
+
 Before treating the education CSV and `.ig` collection as a unified dataset, check their event identifiers and provenance. If they do not map one-to-one, keep the histogram and event display as separate sample views.
 
 ## Adding providers

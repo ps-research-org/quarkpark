@@ -26,6 +26,8 @@ Prepare the local CERN sample with `PYTHONPATH=src python -m quarkpark.pipeline`
 
 The event viewer has a play control that advances through the available display events. To install the exploratory anomaly-analysis dependencies, run `pip install -r requirements-analysis.txt`, then run `PYTHONPATH=src python -m quarkpark.anomaly`. This writes ranked statistical outlier candidates to the ignored processed-data folder.
 
+The catalog-driven CLI can list, fetch, and analyze datasets. Install the project with `pip install -e .`, then install the CERN downloader with `pip install -r requirements-data.txt`. Run `quarkpark data list`, `quarkpark data fetch cern-cms-dimuon-2010-education`, or `quarkpark analyze cern-cms-dimuon-2010-education`. Leave off the dataset ID in `fetch` or `analyze` to choose interactively in a terminal.
+
 To build the deployable image, run `docker build -t quarkpark .`. Railway can deploy the repository using the included Dockerfile. The container serves the built web client and API from one origin, avoiding production CORS configuration.
 
 ## Data

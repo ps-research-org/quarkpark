@@ -19,6 +19,15 @@ type EventData = {
   Collections: Record<string, unknown[][]>
 }
 
+type DatasetOption = {
+  id: string
+  title: string
+  experiment: string
+  year: number
+  energyTeV: number
+  displayAvailable: boolean
+}
+
 function DetectorContext() {
   return <group rotation={[Math.PI / 2, 0, 0]}>
     <mesh>
@@ -80,27 +89,44 @@ function EventScene({ event }: { event: EventData }) {
 }
 
 function App() {
+  const [datasets, setDatasets] = React.useState<DatasetOption[]>([])
+  const [selectedDataset, setSelectedDataset] = React.useState('cern-cms-dimuon-2010-education')
   const [events, setEvents] = React.useState<EventSummary[]>([])
   const [selected, setSelected] = React.useState(0)
   const [eventData, setEventData] = React.useState<EventData | null>(null)
   const [error, setError] = React.useState('')
   const [playing, setPlaying] = React.useState(false)
   const current = events[selected]
+  const activeDataset = datasets.find((dataset) => dataset.id === selectedDataset)
 
   React.useEffect(() => {
-    fetch('/api/events').then((response) => {
-      if (!response.ok) throw new Error('Processed events are unavailable. Run the data pipeline first.')
+    fetch('/api/datasets').then((response) => {
+      if (!response.ok) throw new Error('Could not load the dataset catalog.')
       return response.json()
-    }).then((data) => setEvents(data.events)).catch((reason: Error) => setError(reason.message))
+    }).then((data) => setDatasets(data.datasets)).catch((reason: Error) => setError(reason.message))
   }, [])
 
   React.useEffect(() => {
+    setEvents([])
+    setSelected(0)
+    setPlaying(false)
+    fetch(`/api/datasets/${selectedDataset}/events`).then((response) => {
+      if (!response.ok) throw new Error('This dataset has no prepared event display data yet.')
+      return response.json()
+    }).then((data) => setEvents(data.events)).catch((reason: Error) => setError(reason.message))
+  }, [selectedDataset])
+
+  React.useEffect(() => {
     if (!current) return
-    fetch(`/api/events/${current.id}`).then((response) => {
+    const controller = new AbortController()
+    fetch(`/api/datasets/${selectedDataset}/events/${current.id}`, { signal: controller.signal }).then((response) => {
       if (!response.ok) throw new Error('Could not load this event.')
       return response.json()
-    }).then(setEventData).catch((reason: Error) => setError(reason.message))
-  }, [current])
+    }).then(setEventData).catch((reason: Error) => {
+      if (reason.name !== 'AbortError') setError(reason.message)
+    })
+    return () => controller.abort()
+  }, [current, selectedDataset])
 
   React.useEffect(() => {
     if (!playing || events.length < 2) return
@@ -111,11 +137,11 @@ function App() {
   const move = (offset: number) => setSelected((index) => (index + offset + events.length) % events.length)
 
   return <main className="app-shell">
-    <header className="topbar"><a className="brand" href="/"><span className="brand-mark">Q</span>QUARK<span className="brand-accent">PARK</span></a><div className="dataset-label"><span className="live-dot" /> PUBLIC DATA <b>·</b> CMS <b>·</b> 2010 <b>·</b> 7 TeV</div></header>
+    <header className="topbar"><a className="brand" href="/"><span className="brand-mark">Q</span>QUARK<span className="brand-accent">PARK</span></a><label className="dataset-label"><span className="live-dot" /> DATASET <select value={selectedDataset} onChange={(event) => setSelectedDataset(event.target.value)}>{datasets.map((dataset) => <option key={dataset.id} value={dataset.id} disabled={!dataset.displayAvailable}>{dataset.experiment} · {dataset.year} · {dataset.energyTeV} TeV{dataset.displayAvailable ? '' : ' · viewer data needed'}</option>)}</select></label></header>
     {error && <div className="notice">{error}</div>}
     <section className="viewer-layout">
       <div className="scene-panel">
-        <div className="scene-heading"><div><p className="kicker">EVENT DISPLAY <span> / 2010 RUN B</span></p><h1>{current ? <>Run {current.run} <em>·</em> {current.event}</> : 'Loading event data'}</h1></div><span className="event-count"><b>{String(selected + 1).padStart(2, '0')}</b><i>/ {String(events.length).padStart(2, '0')}</i></span></div>
+        <div className="scene-heading"><div><p className="kicker">EVENT DISPLAY <span>{activeDataset ? ` / ${activeDataset.experiment} ${activeDataset.year}` : ''}</span></p><h1>{current ? <>Run {current.run} <em>·</em> {current.event}</> : 'Loading event data'}</h1></div><span className="event-count"><b>{String(selected + 1).padStart(2, '0')}</b><i>/ {String(events.length).padStart(2, '0')}</i></span></div>
         <div className="canvas-wrap">{eventData ? <Canvas camera={{ position: [6, 5, 6], fov: 42 }}><color attach="background" args={['#0c1420']} /><EventScene event={eventData} /></Canvas> : <div className="loading">{error ? 'Data unavailable' : 'Loading collision...'}</div>}</div>
         <div className="scene-footer"><span><i className="legend muon-a" />Muon 1</span><span><i className="legend muon-b" />Muon 2</span><span><i className="legend track" />Other tracks</span><span><i className="legend vertex" />Additional vertices</span><span><i className="legend cluster" />Calorimeter clusters</span><span className="schematic">Detector outline schematic</span></div>
         <div className="controls"><button className="nav-button" disabled={!events.length} onClick={() => { setPlaying(false); move(-1) }}><span>←</span> Previous</button><button className="nav-button play-button" disabled={!events.length} onClick={() => setPlaying((value) => !value)}>{playing ? 'Ⅱ Pause' : '▶ Play'}</button><input aria-label="Select collision event" type="range" min="0" max={Math.max(0, events.length - 1)} value={selected} disabled={!events.length} onChange={(event) => { setPlaying(false); setSelected(Number(event.target.value)) }} style={{ '--progress': `${events.length > 1 ? (selected / (events.length - 1)) * 100 : 0}%` } as React.CSSProperties} /><button className="nav-button primary" disabled={!events.length} onClick={() => { setPlaying(false); move(1) }}>Next <span>→</span></button><span className="interaction-hint">1.2s per event · Drag to rotate</span></div>

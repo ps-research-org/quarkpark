@@ -10,6 +10,8 @@ button { font: inherit; }
 .brand-mark { display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid #62cabd; border-radius: 8px 8px 8px 2px; color: #75e1d2; font: 500 14px 'DM Mono', monospace; box-shadow: 0 0 18px #3bc7b429; }
 .brand-accent { color: #70d7ca; }
 .dataset-label, .event-count { font: 11px 'DM Mono', monospace; color: #a1b1bf; letter-spacing: .07em; }
+.dataset-label { display: flex; align-items: center; gap: 8px; }
+.dataset-label select { max-width: min(48vw, 360px); border: 1px solid #30485b; border-radius: 5px; padding: 6px 27px 6px 9px; background: #101b27; color: #d7e3ec; font: 10px 'DM Mono', monospace; letter-spacing: 0; }
 .dataset-label b { color: #506275; font-weight: 400; padding: 0 4px; }
 .live-dot { display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; background: #74dccb; box-shadow: 0 0 9px #74dccb; }
 .viewer-layout { width: min(1440px, 100%); margin: 38px auto 0; display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; align-items: start; }
@@ -45,4 +47,4 @@ h1 em { color: #718499; font-style: normal; padding: 0 3px; }
 .notice { width: min(1440px, 100%); margin: 18px auto -20px; color: #ffca75; font-size: 13px; }
 .muted { color: #8194a5; font-size: 13px; }
 @media (max-width: 900px) { .viewer-layout { grid-template-columns: 1fr; }.event-card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }.event-card .kicker, .event-card h2 { grid-column: 1 / -1; }.muon-list { align-self: center; }.canvas-wrap { min-height: 350px; } }
-@media (max-width: 600px) { .app-shell { padding: 0 14px 24px; }.viewer-layout { margin-top: 18px; gap: 14px; }.canvas-wrap { height: 52vh; min-height: 300px; }.scene-footer { flex-wrap: wrap; padding: 12px 16px; gap: 12px; }.schematic { margin-left: 0; width: 100%; }.scene-heading { padding: 14px 16px; }.controls { padding: 0 14px; gap: 6px; }.controls > span { font-size: 9px; }.controls button { padding: 7px 8px; }.interaction-hint { display: none; }.event-card { padding: 18px; display: block; } }
+@media (max-width: 600px) { .app-shell { padding: 0 14px 24px; }.viewer-layout { margin-top: 18px; gap: 14px; }.canvas-wrap { height: 52vh; min-height: 300px; }.scene-footer { flex-wrap: wrap; padding: 12px 16px; gap: 12px; }.schematic { margin-left: 0; width: 100%; }.scene-heading { padding: 14px 16px; }.controls { padding: 0 14px; gap: 6px; }.controls > span { font-size: 9px; }.controls button { padding: 7px 8px; }.interaction-hint { display: none; }.event-card { padding: 18px; display: block; }.dataset-label select { max-width: 190px; } }
