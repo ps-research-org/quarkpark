@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+node_modules/
+web/dist/
+.env
+.DS_Store
+
+# CERN and other source data are retrieved into these directories, never committed.
+data/sources/*/raw/**
+data/sources/*/interim/**
+data/sources/*/processed/**
+!data/sources/*/raw/.gitkeep
+!data/sources/*/interim/.gitkeep
+!data/sources/*/processed/.gitkeep

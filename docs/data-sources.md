@@ -1,0 +1,23 @@
+# Data sources and retrieval
+
+## Layout
+
+Put each provider under `data/sources/<provider>/`. Keep a source manifest and retrieval code alongside provider specific notes. Use `raw/` for original downloads, `interim/` for conversion outputs, and `processed/` for small web ready files. These directories are ignored by Git. Commit only manifests, scripts, schemas, and documentation.
+
+## CERN Open Data
+
+The first prototype can use CMS education and outreach samples:
+
+- Record [303](https://opendata.cern.ch/record/cms-303) contains a CSV sample of 100,000 dimuon events in the 2–110 GeV invariant mass range. This is the simplest starting point for histogram analysis and a potential web demo.
+- Record [72](https://opendata.cern.ch/record/72) and the CMS event display expose the `dimuon_0.ig` teaching sample, documented as a collection of 100 events. `.ig` files contain JSON suitable for event display. Confirm the precise downloadable file URL and schema from the record before building a parser.
+- Record [31111](https://opendata.cern.ch/record/31111) is a 2011 Run A DoubleMu NanoAOD-like research ntuple. CERN documents direct download and XRootD access. This is a later analysis source and is substantially larger than the education sample.
+
+Downloads do not need to be manual. CERN's `cernopendata-client` can list record file locations and download selected files. A reproducible fetch script should pin record IDs and file filters, save into `data/sources/cern/raw/`, log source URLs and checksums, and skip files already verified. For ROOT data, XRootD can stream selected files when local downloads are inconvenient. Do not fetch the multi-terabyte primary AOD dataset for the initial prototype.
+
+The browser should not fetch CERN files directly. Cross origin rules, large payloads, and source availability make that brittle. Fetch and transform data in a Python script or backend job, then serve compact processed JSON from the same FastAPI app as the frontend. Vite proxies `/api` locally, while the Railway container serves the built React app and API on one origin. This avoids production CORS configuration.
+
+Before treating the education CSV and `.ig` collection as a unified dataset, check their event identifiers and provenance. If they do not map one-to-one, keep the histogram and event display as separate sample views.
+
+## Adding providers
+
+Add a sibling directory such as `data/sources/atlas/` or `data/sources/custom/` when another suitable collection is found. Keep provider-specific retrieval and conversion isolated. Shared normalized outputs should follow schemas documented under `docs/schemas/`.

@@ -1,0 +1,29 @@
+# QuarkPark
+
+Explore public particle collision data with a browser based event display and analysis tools.
+
+## Project layout
+
+- `data/sources/<source>/` holds source specific manifests, retrieval notes, and local data products. Large data files are ignored by Git.
+- `src/quarkpark/` contains the Python API and data preparation code.
+- `web/` contains the React, Vite, and Three.js client.
+- `docs/` contains dataset documentation and architecture notes.
+
+## Development
+
+Requirements: Python 3.11+ and Node.js 20+.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cd web && npm install && npm run dev
+```
+
+In another terminal, run the API with `uvicorn quarkpark.api:app --app-dir src --reload`. The Vite development server proxies `/api` requests to the API, so browser requests stay same-origin from the client's perspective.
+
+To build the deployable image, run `docker build -t quarkpark .`. Railway can deploy the repository using the included Dockerfile. The container serves the built web client and API from one origin, avoiding production CORS configuration.
+
+## Data
+
+See [dataset sources and retrieval](docs/data-sources.md). Retrieved data stays local under `data/sources/` and is not committed.
