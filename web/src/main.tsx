@@ -26,6 +26,22 @@ type DatasetOption = {
   year: number
   energyTeV: number
   displayAvailable: boolean
+  fetchAvailable: boolean
+  pipelineAvailable: boolean
+  approximateSize: string
+  fetchReason: string | null
+  processReason: string | null
+}
+
+type DatasetJob = {
+  id: string
+  datasetId: string
+  action: 'fetch' | 'fetch-process'
+  status: 'queued' | 'running' | 'completed' | 'failed'
+  stage: string
+  percent: number
+  message: string
+  error?: string
 }
 
 function DetectorContext() {
@@ -96,6 +112,8 @@ function App() {
   const [eventData, setEventData] = React.useState<EventData | null>(null)
   const [error, setError] = React.useState('')
   const [playing, setPlaying] = React.useState(false)
+  const [datasetJobs, setDatasetJobs] = React.useState<Record<string, DatasetJob>>({})
+  const [jobError, setJobError] = React.useState('')
   const current = events[selected]
   const activeDataset = datasets.find((dataset) => dataset.id === selectedDataset)
 
@@ -105,6 +123,19 @@ function App() {
       return response.json()
     }).then((data) => setDatasets(data.datasets)).catch((reason: Error) => setError(reason.message))
   }, [])
+
+  React.useEffect(() => {
+    const active = Object.values(datasetJobs).filter((job) => job.status === 'queued' || job.status === 'running')
+    if (!active.length) return
+    const timer = window.setInterval(() => {
+      active.forEach((job) => fetch(`/api/jobs/${job.id}`).then((response) => {
+        if (!response.ok) throw new Error('Could not read job progress.')
+        return response.json()
+      }).then((updated: DatasetJob) => setDatasetJobs((currentJobs) => ({ ...currentJobs, [updated.datasetId]: updated })))
+        .catch((reason: Error) => setJobError(reason.message)))
+    }, 700)
+    return () => window.clearInterval(timer)
+  }, [datasetJobs])
 
   React.useEffect(() => {
     setEvents([])
@@ -136,6 +167,21 @@ function App() {
 
   const move = (offset: number) => setSelected((index) => (index + offset + events.length) % events.length)
 
+  const startDatasetJob = async (dataset: DatasetOption, action: DatasetJob['action']) => {
+    setJobError('')
+    try {
+      const response = await fetch(`/api/datasets/${dataset.id}/${action === 'fetch' ? 'fetch' : 'fetch-process'}`, { method: 'POST' })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.detail ?? 'Could not start the dataset job.')
+      setDatasetJobs((currentJobs) => ({
+        ...currentJobs,
+        [dataset.id]: { id: result.jobId, datasetId: dataset.id, action, status: 'queued', stage: 'queued', percent: 0, message: 'Queued' },
+      }))
+    } catch (reason) {
+      setJobError(reason instanceof Error ? reason.message : 'Could not start the dataset job.')
+    }
+  }
+
   return <main className="app-shell">
     <header className="topbar"><a className="brand" href="/"><span className="brand-mark">Q</span>QUARK<span className="brand-accent">PARK</span></a><label className="dataset-label"><span className="live-dot" /> DATASET <select value={selectedDataset} onChange={(event) => setSelectedDataset(event.target.value)}>{datasets.map((dataset) => <option key={dataset.id} value={dataset.id} disabled={!dataset.displayAvailable}>{dataset.experiment} · {dataset.year} · {dataset.energyTeV} TeV{dataset.displayAvailable ? '' : ' · viewer data needed'}</option>)}</select></label></header>
     {error && <div className="notice">{error}</div>}
@@ -150,6 +196,29 @@ function App() {
         <div className="mass-label">INVARIANT MASS</div><div className="mass-value">{current.analysis.invariantMassGeV.toFixed(2)} <small>GeV</small></div><p className="mass-caption">Two muons · opposite charge</p>
         <div className="muon-list">{current.analysis.muons.map((muon, index) => <div className="muon-row" key={index}><span className={`muon-dot dot-${index}`} /><div><strong>Muon {index + 1} <span>{muon.charge > 0 ? '+' : '−'}</span></strong><small>pT {muon.pt.toFixed(2)} GeV · η {muon.eta.toFixed(2)} · φ {muon.phi.toFixed(2)}</small></div></div>)}</div>
       </> : <p className="muted">Waiting for matching CSV measurements.</p>}</aside>
+    </section>
+    <section className="dataset-workbench">
+      <div className="workbench-heading"><div><p className="kicker">DATA OPERATIONS</p><h2>Fetch and prepare datasets</h2></div><p>Downloads run on this server. Large files may take a while and use substantial storage.</p></div>
+      {jobError && <div className="job-notice">{jobError}</div>}
+      <div className="dataset-grid">{datasets.map((dataset) => {
+        const job = datasetJobs[dataset.id]
+        const busy = job?.status === 'queued' || job?.status === 'running'
+        return <article className="dataset-tile" key={dataset.id}>
+          <div className="dataset-tile-top"><span className="dataset-experiment">{dataset.experiment} · {dataset.year} · {dataset.energyTeV} TeV</span><span className={`dataset-state ${dataset.displayAvailable ? 'ready' : ''}`}>{dataset.displayAvailable ? 'VIEWER READY' : 'CATALOG ENTRY'}</span></div>
+          <h3>{dataset.title}</h3><p className="dataset-size">{dataset.approximateSize}</p>
+          <div className="dataset-actions">
+            <button disabled={!dataset.fetchAvailable || busy} onClick={() => startDatasetJob(dataset, 'fetch')}>↓ Fetch</button>
+            <button className="action-primary" disabled={!dataset.fetchAvailable || !dataset.pipelineAvailable || busy} title={!dataset.pipelineAvailable ? dataset.processReason ?? undefined : undefined} onClick={() => startDatasetJob(dataset, 'fetch-process')}>↧ Fetch &amp; Process</button>
+          </div>
+          {!dataset.fetchAvailable && <p className="dataset-support">{dataset.fetchReason}</p>}
+          {dataset.fetchAvailable && !dataset.pipelineAvailable && <p className="dataset-support">{dataset.processReason}</p>}
+          {job && <div className={`job-progress ${job.status}`} aria-live="polite">
+            <div className="job-progress-label"><strong>{job.status === 'failed' ? 'FAILED' : job.status === 'completed' ? 'COMPLETE' : job.stage === 'process' ? 'PROCESSING' : job.status === 'queued' ? 'QUEUED' : 'FETCHING'}</strong><span>{job.percent}%</span></div>
+            <div className="progress-track" role="progressbar" aria-valuenow={job.percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${job.percent}%` }} /></div>
+            <p>{job.error ?? job.message}</p>
+          </div>}
+        </article>
+      })}</div>
     </section>
   </main>
 }

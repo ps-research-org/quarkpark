@@ -22,6 +22,10 @@ An exploratory anomaly ranking is available with `pip install -r requirements-an
 
 `data/sources/catalog.json` drives `quarkpark data list` and `quarkpark data fetch <dataset-id>`. Fetch filters are explicit in the catalog so the command downloads a deliberate file selection instead of every file in a record. `quarkpark analyze <dataset-id>` runs the analysis module registered for that dataset. Omitting the ID prompts for a dataset in an interactive terminal. Other dataset records remain selectable for fetching as configured, while analysis and event-display support are enabled only when a compatible processor exists.
 
+The web interface also has per-dataset **Fetch** and **Fetch & Process** actions. Fetch downloads the selected catalog files; Fetch & Process then runs the dataset's registered pipeline. Both report background-job progress. A processing action is available only when `pipeline_module` is configured. Dataset sizes are shown before fetching because the catalog includes merged files ranging from roughly 2.24 GB to 246.6 GB; the browser sends requests to QuarkPark's API, not directly to CERN.
+
+In Railway, downloaded and processed files are written to the service filesystem. That filesystem is not durable across service replacement unless a Railway volume is mounted for the raw and processed data directories. The catalog itself is copied into the image, so a future volume should not mask `/app/data/sources/catalog.json`.
+
 Before treating the education CSV and `.ig` collection as a unified dataset, check their event identifiers and provenance. If they do not map one-to-one, keep the histogram and event display as separate sample views.
 
 ## Adding providers

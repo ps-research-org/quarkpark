@@ -46,5 +46,32 @@ h1 em { color: #718499; font-style: normal; padding: 0 3px; }
 .muon-list { border-top: 1px solid #213140; }.muon-row { display: flex; gap: 11px; padding: 15px 0; border-bottom: 1px solid #213140; align-items: flex-start; }.muon-row strong { display: block; font-size: 12px; font-weight: 600; }.muon-row strong span { color: #8194a5; }.muon-row small { display: block; margin-top: 5px; color: #8c9dad; font: 10px 'DM Mono', monospace; }
 .notice { width: min(1440px, 100%); margin: 18px auto -20px; color: #ffca75; font-size: 13px; }
 .muted { color: #8194a5; font-size: 13px; }
+.dataset-workbench { width: min(1440px, 100%); margin: 28px auto 0; }
+.workbench-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
+.workbench-heading h2 { margin: 0; font-size: 20px; font-weight: 500; }
+.workbench-heading > p { margin: 0 0 2px; max-width: 520px; color: #7f93a4; font-size: 11px; }
+.dataset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 13px; }
+.dataset-tile { min-width: 0; padding: 17px; border: 1px solid #263a4b; border-radius: 10px; background: linear-gradient(145deg, #101c29, #0b131e 75%); box-shadow: 0 14px 42px #00000020; }
+.dataset-tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dataset-experiment, .dataset-state { color: #8296a8; font: 9px 'DM Mono', monospace; letter-spacing: .07em; }
+.dataset-state { white-space: nowrap; color: #bb9c73; }
+.dataset-state.ready { color: #70d7ca; }
+.dataset-tile h3 { min-height: 40px; margin: 13px 0 5px; font-size: 14px; line-height: 1.4; font-weight: 500; }
+.dataset-size { min-height: 16px; margin: 0; color: #91a3b2; font: 10px 'DM Mono', monospace; }
+.dataset-actions { display: flex; gap: 8px; margin-top: 15px; }
+.dataset-actions button { flex: 1; min-height: 36px; border: 1px solid #30485b; border-radius: 6px; background: #142231; color: #dce8ef; cursor: pointer; font-size: 11px; }
+.dataset-actions button:hover:not(:disabled) { border-color: #70d7ca; }
+.dataset-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.dataset-actions .action-primary { border-color: #28665f; background: #17433f; color: #b9f5e9; }
+.dataset-support { min-height: 30px; margin: 10px 0 0; color: #718597; font-size: 10px; line-height: 1.45; }
+.job-progress { margin-top: 14px; padding-top: 12px; border-top: 1px solid #213140; }
+.job-progress-label { display: flex; justify-content: space-between; color: #96a9b8; font: 9px 'DM Mono', monospace; letter-spacing: .08em; }
+.job-progress-label strong { color: #75dfd0; font-weight: 500; }
+.job-progress.failed .job-progress-label strong { color: #ff9d91; }
+.progress-track { height: 5px; margin-top: 8px; overflow: hidden; border-radius: 5px; background: #26394a; }
+.progress-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #42afa4, #82e8d7); box-shadow: 0 0 12px #4dd4c477; transition: width .3s ease; }
+.job-progress.failed .progress-track span { background: #df796e; }
+.job-progress p { min-height: 15px; margin: 7px 0 0; color: #8194a5; font: 9px 'DM Mono', monospace; line-height: 1.5; overflow-wrap: anywhere; }
+.job-notice { margin: -2px 0 12px; color: #ffca75; font-size: 12px; }
 @media (max-width: 900px) { .viewer-layout { grid-template-columns: 1fr; }.event-card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }.event-card .kicker, .event-card h2 { grid-column: 1 / -1; }.muon-list { align-self: center; }.canvas-wrap { min-height: 350px; } }
-@media (max-width: 600px) { .app-shell { padding: 0 14px 24px; }.viewer-layout { margin-top: 18px; gap: 14px; }.canvas-wrap { height: 52vh; min-height: 300px; }.scene-footer { flex-wrap: wrap; padding: 12px 16px; gap: 12px; }.schematic { margin-left: 0; width: 100%; }.scene-heading { padding: 14px 16px; }.controls { padding: 0 14px; gap: 6px; }.controls > span { font-size: 9px; }.controls button { padding: 7px 8px; }.interaction-hint { display: none; }.event-card { padding: 18px; display: block; }.dataset-label select { max-width: 190px; } }
+@media (max-width: 600px) { .app-shell { padding: 0 14px 24px; }.viewer-layout { margin-top: 18px; gap: 14px; }.canvas-wrap { height: 52vh; min-height: 300px; }.scene-footer { flex-wrap: wrap; padding: 12px 16px; gap: 12px; }.schematic { margin-left: 0; width: 100%; }.scene-heading { padding: 14px 16px; }.controls { padding: 0 14px; gap: 6px; }.controls > span { font-size: 9px; }.controls button { padding: 7px 8px; }.interaction-hint { display: none; }.event-card { padding: 18px; display: block; }.dataset-label select { max-width: 190px; }.workbench-heading { display: block; }.workbench-heading > p { margin-top: 8px; }.dataset-tile h3 { min-height: auto; } }

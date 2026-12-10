@@ -1,7 +1,10 @@
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 import os
 import re
 import json
+import time
 
 from fastapi import FastAPI
 from fastapi import HTTPException
@@ -12,6 +15,9 @@ app = FastAPI(title="QuarkPark API", version="0.1.0")
 project_root = Path(__file__).resolve().parents[2]
 catalog_path = project_root / "data" / "sources" / "catalog.json"
 default_data_root = project_root / "data" / "sources" / "cern" / "processed" / "dimuon-2010"
+job_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="quarkpark-job")
+jobs: dict[str, dict] = {}
+jobs_lock = Lock()
 
 
 def load_datasets() -> list[dict]:
@@ -51,8 +57,95 @@ def datasets() -> dict:
             "year": item["year"],
             "energyTeV": item["energy_tev"],
             "displayAvailable": available,
+            "fetchAvailable": bool(item.get("fetch_filters")),
+            "pipelineAvailable": bool(item.get("pipeline_module")),
+            "approximateSize": item.get("approximate_size", "Size unknown"),
+            "fetchReason": None if item.get("fetch_filters") else "A file selection must be configured first.",
+            "processReason": None if item.get("pipeline_module") else "A dataset-specific processing pipeline is not available yet.",
         })
     return {"datasets": results}
+
+
+def _run_job(job_id: str, dataset: dict, action: str) -> None:
+    def update(percent: float, message: str, stage: str | None = None) -> None:
+        with jobs_lock:
+            job = jobs[job_id]
+            job["percent"] = max(job["percent"], min(100, round(percent, 1)))
+            job["message"] = message
+            if stage:
+                job["stage"] = stage
+
+    try:
+        with jobs_lock:
+            jobs[job_id]["status"] = "running"
+            jobs[job_id]["stage"] = "fetch"
+            jobs[job_id]["message"] = "Preparing download"
+
+        # Import after the thread starts to keep API startup lightweight.
+        from quarkpark.data_cli import fetch_dataset
+        fetch_dataset(dataset, progress=lambda percent, message: update(percent if action == "fetch" else percent * 0.5, message, "fetch"))
+        if action == "fetch-process":
+            update(50, "Download complete · starting pipeline", "process")
+            source = project_root / dataset["local_path"]
+            output = project_root / dataset["processed_path"]
+            from quarkpark.pipeline import process
+            process(source, output, progress=lambda percent, message: update(50 + percent * 0.5, message, "process"))
+        update(100, "Complete", "complete")
+        with jobs_lock:
+            jobs[job_id]["status"] = "completed"
+            jobs[job_id]["finishedAt"] = time.time()
+    except BaseException as error:
+        with jobs_lock:
+            jobs[job_id]["status"] = "failed"
+            jobs[job_id]["stage"] = "failed"
+            jobs[job_id]["error"] = str(error)
+            jobs[job_id]["message"] = "Job failed"
+            jobs[job_id]["finishedAt"] = time.time()
+
+
+def _start_job(dataset_id: str, action: str) -> dict:
+    dataset = next((item for item in load_datasets() if item["id"] == dataset_id), None)
+    if dataset is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    if not dataset.get("fetch_filters"):
+        raise HTTPException(status_code=400, detail="No downloadable file selection is configured for this dataset")
+    if action == "fetch-process" and not dataset.get("pipeline_module"):
+        raise HTTPException(status_code=400, detail="No processing pipeline is configured for this dataset")
+    with jobs_lock:
+        if any(job["datasetId"] == dataset_id and job["status"] in {"queued", "running"} for job in jobs.values()):
+            raise HTTPException(status_code=409, detail="A job is already running for this dataset")
+        job_id = f"job-{int(time.time() * 1000)}-{len(jobs) + 1}"
+        jobs[job_id] = {
+            "id": job_id,
+            "datasetId": dataset_id,
+            "action": action,
+            "status": "queued",
+            "stage": "queued",
+            "percent": 0,
+            "message": "Queued",
+            "createdAt": time.time(),
+        }
+    job_pool.submit(_run_job, job_id, dataset, action)
+    return {"jobId": job_id}
+
+
+@app.post("/api/datasets/{dataset_id}/fetch")
+def start_fetch(dataset_id: str) -> dict:
+    return _start_job(dataset_id, "fetch")
+
+
+@app.post("/api/datasets/{dataset_id}/fetch-process")
+def start_fetch_process(dataset_id: str) -> dict:
+    return _start_job(dataset_id, "fetch-process")
+
+
+@app.get("/api/jobs/{job_id}")
+def job_status(job_id: str) -> dict:
+    with jobs_lock:
+        job = jobs.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return dict(job)
 
 
 @app.get("/api/events")

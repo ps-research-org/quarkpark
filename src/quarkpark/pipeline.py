@@ -15,7 +15,7 @@ import re
 import tarfile
 import zipfile
 import zlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import BinaryIO
 
@@ -119,13 +119,21 @@ def verify_checksum(path: Path) -> None:
         raise ValueError(f"Checksum mismatch for {path.name}: expected {expected}, got {actual}")
 
 
-def process(source_dir: Path, output_dir: Path) -> dict:
+def process(
+    source_dir: Path,
+    output_dir: Path,
+    progress: Callable[[float, str], None] | None = None,
+) -> dict:
+    if progress:
+        progress(0, "Checking source files")
     csv_path = source_dir / "dimuon.csv"
     display_path = source_dir / "dimuon_0.ig"
     if not csv_path.is_file() or not display_path.is_file():
         raise FileNotFoundError(f"Expected dimuon.csv and dimuon_0.ig in {source_dir}")
     verify_checksum(csv_path)
     verify_checksum(display_path)
+    if progress:
+        progress(8, "Checksums verified")
 
     event_dir = output_dir / "events"
     event_dir.mkdir(parents=True, exist_ok=True)
@@ -135,11 +143,16 @@ def process(source_dir: Path, output_dir: Path) -> dict:
         run, number = event_identity(name, event)
         key = (run, number)
         display_events[key] = event
+    if progress:
+        progress(16, f"Read {len(display_events):,} display events")
 
     bin_count = int((MASS_MAX - MASS_MIN) / MASS_BIN_WIDTH)
     counts = [0] * bin_count
     matched = {}
     rows = 0
+    # Count rows up front so the processing progress reflects the actual scan.
+    with io.TextIOWrapper(open_compressed(csv_path), encoding="utf-8-sig", newline="") as count_source:
+        total_rows = max(1, sum(1 for _ in count_source) - 1)
     with io.TextIOWrapper(open_compressed(csv_path), encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source, skipinitialspace=True)
         reader.fieldnames = [name.strip() for name in reader.fieldnames or []]
@@ -161,6 +174,8 @@ def process(source_dir: Path, output_dir: Path) -> dict:
                     ],
                     "invariantMassGeV": mass,
                 }
+            if progress and rows % 10000 == 0:
+                progress(16 + 70 * min(rows / total_rows, 1), f"Scanning CSV rows · {rows:,} / {total_rows:,}")
 
     index = []
     for (run, number), event in display_events.items():
@@ -175,6 +190,8 @@ def process(source_dir: Path, output_dir: Path) -> dict:
             "eventData": f"events/{event_file.name}",
             "analysis": matched.get((run, number)),
         })
+        if progress and len(index) % 10 == 0:
+            progress(86 + 10 * len(index) / max(len(display_events), 1), f"Writing event files · {len(index):,} / {len(display_events):,}")
 
     histogram = {
         "source": "CERN Open Data record 303",
@@ -188,6 +205,8 @@ def process(source_dir: Path, output_dir: Path) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "mass-histogram.json").write_text(json.dumps(histogram, indent=2) + "\n")
     (output_dir / "events.json").write_text(json.dumps({"events": index}, indent=2) + "\n")
+    if progress:
+        progress(100, "Processing complete")
     return {"csvRows": rows, "displayEvents": len(display_events), "matchedEvents": len(matched)}
 
 

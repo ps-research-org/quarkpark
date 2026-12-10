@@ -8,7 +8,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
+from collections.abc import Callable
 
 
 def project_root() -> Path:
@@ -48,7 +50,7 @@ def list_datasets() -> None:
         print(f"{dataset['id']}\n  {dataset['title']}\n  {fetch_state} · {view_state} · {analysis_state}")
 
 
-def fetch_dataset(dataset: dict) -> None:
+def fetch_dataset(dataset: dict, progress: Callable[[float, str], None] | None = None) -> None:
     filters = dataset.get("fetch_filters", [])
     if not filters:
         raise SystemExit(f"No specific file selection is configured yet for {dataset['title']}.")
@@ -61,8 +63,12 @@ def fetch_dataset(dataset: dict) -> None:
     missing = [name for name in filters if not (destination / name).is_file()]
     if not missing:
         print(f"Selected files are already present in {dataset['local_path']}")
+        if progress:
+            progress(100.0, "Selected files already present")
         return
 
+    expected_sizes = {item["name"]: item["size_bytes"] for item in dataset.get("file_specs", [])}
+    total_size = sum(expected_sizes.get(name, 0) for name in missing)
     with tempfile.TemporaryDirectory(prefix="quarkpark-cern-") as staging:
         command = [
             "cernopendata-client", "download-files",
@@ -71,7 +77,23 @@ def fetch_dataset(dataset: dict) -> None:
             "--server", "https://opendata.cern.ch",
             "--verify",
         ]
-        subprocess.run(command, cwd=staging, check=True)
+        log_path = Path(staging) / "download.log"
+        with log_path.open("w+b") as log:
+            process = subprocess.Popen(command, cwd=staging, stdout=log, stderr=subprocess.STDOUT)
+            download_dir = Path(staging) / str(dataset["record_id"])
+            while process.poll() is None:
+                downloaded = sum(
+                    (download_dir / name).stat().st_size
+                    for name in missing
+                    if (download_dir / name).is_file()
+                )
+                percent = min(99.0, 100 * downloaded / total_size) if total_size else 0.0
+                if progress:
+                    progress(percent, f"Downloading CERN files · {downloaded / 1_000_000:.1f} / {total_size / 1_000_000:.1f} MB")
+                time.sleep(0.4)
+        if process.returncode:
+            details = log_path.read_text(errors="replace")[-2000:]
+            raise RuntimeError(f"CERN download failed. {details}")
         downloaded = Path(staging) / str(dataset["record_id"])
         for name in missing:
             source = downloaded / name
@@ -79,6 +101,8 @@ def fetch_dataset(dataset: dict) -> None:
                 raise FileNotFoundError(f"CERN downloader did not produce expected file {name}")
             shutil.move(str(source), destination / name)
     print(f"Fetched {len(missing)} file(s) into {dataset['local_path']}")
+    if progress:
+        progress(100.0, "Fetch complete")
 
 
 def analyze_dataset(dataset: dict) -> None:
