@@ -24,6 +24,8 @@ In another terminal, run the API with `uvicorn quarkpark.api:app --app-dir src -
 
 Prepare the local CERN sample with `PYTHONPATH=src python -m quarkpark.pipeline`. The command writes a joined event index, compressed event JSON, and a dimuon mass histogram under `data/sources/cern/processed/dimuon-2010/`.
 
+The event viewer has a play control that advances through the available display events. To install the exploratory anomaly-analysis dependencies, run `pip install -r requirements-analysis.txt`, then run `PYTHONPATH=src python -m quarkpark.anomaly`. This writes ranked statistical outlier candidates to the ignored processed-data folder.
+
 To build the deployable image, run `docker build -t quarkpark .`. Railway can deploy the repository using the included Dockerfile. The container serves the built web client and API from one origin, avoiding production CORS configuration.
 
 ## Data

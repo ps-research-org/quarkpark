@@ -8,6 +8,9 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1"]
 
+[project.optional-dependencies]
+analysis = ["numpy>=2.0,<3", "scikit-learn>=1.5,<2"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
