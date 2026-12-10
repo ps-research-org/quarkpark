@@ -19,6 +19,20 @@ type EventData = {
   Collections: Record<string, unknown[][]>
 }
 
+function DetectorContext() {
+  return <group rotation={[Math.PI / 2, 0, 0]}>
+    <mesh>
+      <cylinderGeometry args={[2.3, 2.3, 4.6, 16, 1, true]} />
+      <meshBasicMaterial color="#5e99a8" wireframe transparent opacity={0.18} />
+    </mesh>
+    {[1.15, 1.72, 2.3].map((radius) => [-2.3, 2.3].map((z) => <mesh key={`ring-${radius}-${z}`} position={[0, z, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <torusGeometry args={[radius, 0.009, 6, 64]} />
+      <meshBasicMaterial color="#70b8c2" transparent opacity={0.24} />
+    </mesh>))}
+    <mesh><cylinderGeometry args={[0.012, 0.012, 4.9, 8]} /><meshBasicMaterial color="#648a9d" transparent opacity={0.24} /></mesh>
+  </group>
+}
+
 function EventScene({ event }: { event: EventData }) {
   const collections = event.Collections ?? {}
   const tracks = collections.Tracks_V2 ?? []
@@ -31,6 +45,7 @@ function EventScene({ event }: { event: EventData }) {
 
   return <>
     <ambientLight intensity={0.7} />
+    <DetectorContext />
     {vertices.map((vertex, index) => {
       const position = vertex[2] as [number, number, number]
       const isPrimary = index === 0
@@ -103,7 +118,7 @@ function App() {
       <div className="scene-panel">
         <div className="scene-heading"><div><p className="kicker">EVENT DISPLAY <span> / 2010 RUN B</span></p><h1>{current ? <>Run {current.run} <em>·</em> {current.event}</> : 'Loading event data'}</h1></div><span className="event-count"><b>{String(selected + 1).padStart(2, '0')}</b><i>/ {String(events.length).padStart(2, '0')}</i></span></div>
         <div className="canvas-wrap">{eventData ? <Canvas camera={{ position: [6, 5, 6], fov: 42 }}><color attach="background" args={['#0c1420']} /><EventScene event={eventData} /></Canvas> : <div className="loading">{error ? 'Data unavailable' : 'Loading collision...'}</div>}</div>
-        <div className="scene-footer"><span><i className="legend muon-a" />Muon 1</span><span><i className="legend muon-b" />Muon 2</span><span><i className="legend track" />Other tracks</span><span><i className="legend vertex" />Additional vertices</span><span><i className="legend cluster" />Calorimeter clusters</span><span className="schematic">Detector outline hidden</span></div>
+        <div className="scene-footer"><span><i className="legend muon-a" />Muon 1</span><span><i className="legend muon-b" />Muon 2</span><span><i className="legend track" />Other tracks</span><span><i className="legend vertex" />Additional vertices</span><span><i className="legend cluster" />Calorimeter clusters</span><span className="schematic">Detector outline schematic</span></div>
         <div className="controls"><button className="nav-button" disabled={!events.length} onClick={() => { setPlaying(false); move(-1) }}><span>←</span> Previous</button><button className="nav-button play-button" disabled={!events.length} onClick={() => setPlaying((value) => !value)}>{playing ? 'Ⅱ Pause' : '▶ Play'}</button><input aria-label="Select collision event" type="range" min="0" max={Math.max(0, events.length - 1)} value={selected} disabled={!events.length} onChange={(event) => { setPlaying(false); setSelected(Number(event.target.value)) }} style={{ '--progress': `${events.length > 1 ? (selected / (events.length - 1)) * 100 : 0}%` } as React.CSSProperties} /><button className="nav-button primary" disabled={!events.length} onClick={() => { setPlaying(false); move(1) }}>Next <span>→</span></button><span className="interaction-hint">1.2s per event · Drag to rotate</span></div>
       </div>
       <aside className="event-card"><p className="kicker">PHYSICS SUMMARY</p><h2>Dimuon candidate</h2>{current?.analysis ? <>
